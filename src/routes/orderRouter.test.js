@@ -77,3 +77,21 @@ test('create order unknown menu item', async () => {
     .send({ franchiseId: franchise.id, storeId: store.id, items: [{ menuId: -1, description: 'x', price: 1 }] });
   expect(res.status).toBe(500);
 });
+
+test('chaos toggle is admin only and fails orders', async () => {
+  const diner = await request(app).put('/api/order/chaos/true').set('Authorization', `Bearer ${dinerToken}`);
+  expect(diner.body).toEqual({ chaos: false });
+
+  const on = await request(app).put('/api/order/chaos/true').set('Authorization', `Bearer ${adminToken}`);
+  expect(on.body).toEqual({ chaos: true });
+
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  const res = await request(app)
+    .post('/api/order')
+    .set('Authorization', `Bearer ${dinerToken}`)
+    .send({ franchiseId: franchise.id, storeId: store.id, items: [{ menuId: menuItem.id, description: menuItem.title, price: menuItem.price }] });
+  expect(res.status).toBe(500);
+
+  const off = await request(app).put('/api/order/chaos/false').set('Authorization', `Bearer ${adminToken}`);
+  expect(off.body).toEqual({ chaos: false });
+});
