@@ -13,8 +13,13 @@ app.use(express.json());
 app.use(setAuthUser);
 app.use(metrics.requestTracker);
 app.use(logger.httpLogger);
+// ponytail: allowlist the known frontend origin instead of reflecting any origin with credentials
+const allowedOrigins = ['https://pizza.deck-network.com', 'http://localhost:5173'];
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  const origin = req.headers.origin;
+  if (allowedOrigins.includes(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -32,7 +37,7 @@ apiRouter.use('/docs', (req, res) => {
   res.json({
     version: version.version,
     endpoints: [...authRouter.docs, ...userRouter.docs, ...orderRouter.docs, ...franchiseRouter.docs],
-    config: { factory: config.factory.url, db: config.db.connection.host },
+    config: { factory: config.factory.url },
   });
 });
 
@@ -52,7 +57,8 @@ app.use('*', (req, res) => {
 // Default error handler for all exceptions and errors.
 app.use((err, req, res, next) => {
   logger.errorLogger(err);
-  res.status(err.statusCode ?? 500).json({ message: err.message, stack: err.stack });
+  // ponytail: log the stack server-side only; never return it to the client
+  res.status(err.statusCode ?? 500).json({ message: err.message });
   next();
 });
 
